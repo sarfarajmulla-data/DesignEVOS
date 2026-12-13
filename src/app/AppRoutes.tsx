@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 import Shell, { PageHeader } from "./Shell";
 import { Overview, Fleet, VehicleDetail, Scheduler, Energy } from "./pages1";
-import { Battery, Forecasts, Sustainability, Explain } from "./pages2";
-import { Scenarios, SystemView, Alerts, Settings, Methodology } from "./pages3";
+import { Battery, Sustainability, Explain } from "./pages2";
+import Forecasts from "./forecast";
+import Stations from "./stations";
+import { Scenarios, Alerts, Settings, Methodology } from "./pages3";
 import { Datasets } from "./pages4";
-import { Maintenance, Experiments } from "./pages5";
+import { Maintenance } from "./pages5";
 import { ButtonLink } from "../components/ui";
 import { DriverHome } from "./driver";
 
@@ -19,8 +21,10 @@ const PAGES: Record<string, (p?: string) => ReactNode> = {
   explain: (p) => <Explain id={p} />,
   maintenance: () => <Maintenance />,
   scenarios: () => <Scenarios />,
-  experiments: () => <Experiments />,
-  system: () => <SystemView />,
+  stations: () => <Stations />,
+  // Old links: these two pages were merged into others.
+  experiments: () => <Scenarios />,
+  system: () => <Energy />,
   alerts: () => <Alerts />,
   datasets: () => <Datasets />,
   settings: () => <Settings />,

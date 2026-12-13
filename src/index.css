@@ -1,17 +1,19 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap");
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --radius-xl: 1rem;
   --color-deep: #0b1220;
   --color-deep2: #111c2e;
-  --color-soft: #f3f7fa;
+  --color-soft: #f4f6f8;
   --color-ink: #111827;
   --color-muted: #526174;
   --color-cyan: #18b7c9;
   --color-teal: #2d9d90;
   --color-mint: #ddf5f1;
-  --color-line: #d9e2ec;
+  --color-line: #dfe5ec;
   --color-warn: #c58b35;
   --color-err: #b94a48;
   --color-ok: #2e7d62;
@@ -25,7 +27,7 @@
   --color-line-strong: #b8c6d6;
   --color-cyan-hover: #2cc8d9;
   --color-idle: #9fb3c8;
-  --shadow-card: 0 1px 2px rgba(11, 18, 32, 0.04), 0 1px 1px rgba(11, 18, 32, 0.02);
+  --shadow-card: 0 1px 2px rgba(11, 18, 32, 0.05), 0 12px 32px -24px rgba(11, 18, 32, 0.28);
   --shadow-pop: 0 24px 60px -20px rgba(11, 18, 32, 0.45), 0 2px 6px rgba(11, 18, 32, 0.08);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
@@ -39,7 +41,6 @@ body {
   font-family: var(--font-sans);
   color: var(--color-ink);
   background: var(--color-soft);
-  font-feature-settings: "cv11", "ss01";
 }
 ::selection {
   color: var(--color-deep);
@@ -158,6 +159,33 @@ section[id] {
 ::view-transition-old(evos-topbar),
 ::view-transition-new(evos-topbar) {
   animation: none;
+}
+
+/* Content swaps inside a page (tabs, filters, selected station). */
+.swap {
+  animation: swapIn var(--dur-3) var(--ease-out) both;
+}
+@keyframes swapIn {
+  from {
+    opacity: 0;
+    translate: 0 var(--shift-m);
+  }
+}
+/* Lines draw themselves in once; needs pathLength="1" on the path. */
+.draw {
+  stroke-dasharray: 1;
+  animation: draw 900ms var(--ease-out) both;
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .swap,
+  .draw {
+    animation: none;
+  }
 }
 
 /* Staggered entrance for page sections (app). Only the first 8 children stagger. */
@@ -429,5 +457,18 @@ section[id] {
   *::before,
   *::after {
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* site */
+.site-enter {
+  animation: rise 700ms var(--ease-out) both;
+}
+.site-enter-late {
+  animation-delay: 140ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-enter {
+    animation: none;
   }
 }

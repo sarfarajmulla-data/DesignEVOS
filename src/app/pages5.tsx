@@ -112,13 +112,15 @@ const hash = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = 
 const TARIFFS = { standard: { label: "Standard ToD (peak ×1.4)", peakMult: 1.4 }, flat: { label: "Flat (no peak)", peakMult: 1 }, highpeak: { label: "High peak (×1.8)", peakMult: 1.8 } } as const;
 
 export function Experiments() {
-  const { a } = useStore();
+  const { eff: a, sim, live } = useStore();
   const [name, setName] = useState("Strategy comparison");
   const [day, setDay] = useState(a.day);
   const [strats, setStrats] = useState<Strategy[]>(["fcfs", "rule", "evos"]);
-  const [solar, setSolar] = useState(String(a.solarMult));
+  const [solarIn, setSolar] = useState<string | null>(null);
+  const solar = solarIn ?? String(a.solarMult);
   const [tariff, setTariff] = useState<keyof typeof TARIFFS>("standard");
-  const [carbon, setCarbon] = useState(String(a.carbonG));
+  const [carbonIn, setCarbon] = useState<string | null>(null);
+  const carbon = carbonIn ?? String(a.carbonG);
   const [storage, setStorage] = useState(String(a.storageKWh));
   const [faultMode, setFaultMode] = useState<"current" | "none" | "all">("current");
   const [runs, setRuns] = useState<ExpRun[]>(() => { try { return JSON.parse(sessionStorage.getItem("evos-exp") || "[]"); } catch { return []; } });
@@ -144,7 +146,7 @@ export function Experiments() {
   const run = () => {
     if (!valid) return;
     const id = `EXP-${Date.now().toString(36).toUpperCase()}`;
-    const base: ExpRun = { id, name, configId: `cfg-${hash(JSON.stringify(config))}`, strategy: strats.join("+"), status: "running", startedAt: new Date().toISOString(), algorithmVersion: ALGORITHM_VERSION, datasetVersions: { "evos-demo-model": "0.3.0", external: "none connected" }, config, strategies: strats };
+    const base: ExpRun = { id, name, configId: `cfg-${hash(JSON.stringify(config))}`, strategy: strats.join("+"), status: "running", startedAt: new Date().toISOString(), algorithmVersion: ALGORITHM_VERSION, datasetVersions: { "evos-demo-model": "0.3.0", external: live ? "live parameters" : "none connected" }, config, strategies: strats };
     const list = [base, ...runs];
     save(list); setSel(id); setRunning(true);
     setTimeout(() => {
@@ -175,12 +177,11 @@ export function Experiments() {
 
   return (
     <>
-      <PageHeader title="Experiments & evaluation" sub="Reproducible experiment set-ups. Runs execute on the local demo model and are recorded as demo previews — a run is only “Completed” when executed by a backend on real data." />
+      <p className="mb-4 text-sm text-muted">Runs execute on the local demo model and are recorded as demo previews, not experimental results.</p>
       <div className="grid gap-5 lg:grid-cols-[360px_1fr]">
         <Panel title="Configure experiment">
           <div className="space-y-4">
             <Field id="ex-name" label="Experiment name" error={errs.name}><input id="ex-name" className={inputCls} value={name} aria-invalid={!!errs.name} onChange={(e) => setName(e.target.value)} /></Field>
-            <Field id="ex-ds" label="Dataset / scenario" help="External datasets are not connected"><select id="ex-ds" className={inputCls}><option>EVOS reference campus (demo model)</option></select></Field>
             <Field id="ex-day" label="Time range"><select id="ex-day" className={inputCls} value={day} onChange={(e) => setDay(Number(e.target.value))}>{DAY_NAMES.map((d, i) => <option key={d} value={i}>Demo day {d} · 00:00–24:00 · weather ×{DAY_SOLAR[i]}</option>)}</select></Field>
             <fieldset>
               <legend className="text-sm font-medium">Scheduler strategies</legend>
@@ -200,10 +201,9 @@ export function Experiments() {
             <Field id="ex-tar" label="Tariff profile"><select id="ex-tar" className={inputCls} value={tariff} onChange={(e) => setTariff(e.target.value as keyof typeof TARIFFS)}>{Object.entries(TARIFFS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></Field>
             <Field id="ex-co2" label="Grid-carbon profile (constant, g/kWh)" error={errs.carbon}><input id="ex-co2" inputMode="decimal" className={inputCls} value={carbon} aria-invalid={!!errs.carbon} onChange={(e) => setCarbon(e.target.value)} /></Field>
             <Field id="ex-flt" label="Fault scenario"><select id="ex-flt" className={inputCls} value={faultMode} onChange={(e) => setFaultMode(e.target.value as typeof faultMode)}><option value="current">Current workspace faults</option><option value="none">No faults</option><option value="all">All injectable faults</option></select></Field>
-            <Disclosure id="ex-params" label="Fixed algorithm parameters">EVOS weights: urgency 0.45, SoC deficit 0.2, slack 0.2, class 0.15, priority ±0.25. Fleet: current workspace configuration (20 vehicles, {Object.keys(a.overrides).length} override(s)). Config fingerprint: <code>cfg-{hash(JSON.stringify(config))}</code>.</Disclosure>
+            <Disclosure id="ex-params" label="Fixed algorithm parameters">EVOS weights: urgency 0.45, SoC deficit 0.2, slack 0.2, class 0.15, priority ±0.25. Fleet: current workspace configuration ({sim.vehicles.length} vehicles, {Object.keys(a.overrides).length} override(s)). Config fingerprint: <code>cfg-{hash(JSON.stringify(config))}</code>.</Disclosure>
             <div className="flex flex-wrap gap-2">
               <Button onClick={run} disabled={!valid || running}><Play size={15} />Run demo preview</Button>
-              <Button variant="ghost" disabled title="Requires a configured backend and connected datasets">Queue on backend</Button>
             </div>
           </div>
         </Panel>

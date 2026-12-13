@@ -1,31 +1,46 @@
 import { useEffect, useMemo, useState } from "react";
 import { Play, Pause, RotateCcw } from "lucide-react";
 import { PageHeader } from "./Shell";
+import { Experiments } from "./pages5";
 import { useStore } from "../lib/store";
 import { Link } from "../lib/router";
-import { Panel, Metric, Status, Badge, Segmented, Note, cx, Button, Field, inputCls, Slider, Toggle, Empty, Tween } from "../components/ui";
+import { Panel, Status, Badge, Segmented, Note, cx, Button, Tabs, Field, inputCls, Slider, Toggle, Empty, Tween } from "../components/ui";
 import { TimeChart, C } from "../components/charts";
 import EnergySchematic from "../components/EnergySchematic";
-import { Architecture } from "../site/Site";
 import { simulate, DEFAULTS, NOW, STEPS, fmtT, inr, CHARGERS, DAY_NAMES, DAY_SOLAR, type Assumptions, type SimResult } from "../lib/sim";
 
 type Inputs = Pick<Assumptions, "requesting" | "reservePct" | "gridLimitKW" | "solarMult" | "tariffINR">;
 const pick = (a: Assumptions): Inputs => ({ requesting: a.requesting, reservePct: a.reservePct, gridLimitKW: a.gridLimitKW, solarMult: a.solarMult, tariffINR: a.tariffINR });
 
 export function Scenarios() {
-  const { a, sim, setA, toast } = useStore();
-  const [draft, setDraft] = useState<Inputs>(pick(a));
+  const [tab, setTab] = useState<"whatif" | "experiments">(() => location.hash.includes("/experiments") ? "experiments" : "whatif");
+  return (
+    <>
+      <PageHeader title="Scenarios" sub="Change assumptions and compare against the current baseline. Identical inputs always give identical results." />
+      <Tabs value={tab} onChange={setTab} tabs={[{ v: "whatif", label: "What-if" }, { v: "experiments", label: "Experiments" }]} />
+      <div key={tab} className="swap mt-5">{tab === "whatif" ? <WhatIf /> : <Experiments />}</div>
+    </>
+  );
+}
+
+function WhatIf() {
+  const { a, eff, sim, setA, toast, live } = useStore();
+  // Only the inputs the user changed; the rest follow the effective baseline as live values arrive.
+  const [patch, setPatch] = useState<Partial<Inputs>>({});
+  const base = pick(eff);
+  const draft: Inputs = { ...base, ...patch };
+  const available = sim.vehicles.filter((v) => v.readiness !== "Unavailable").length;
   const [run, setRun] = useState<{ r: SimResult; at: string; inputs: Inputs } | null>(null);
   const [history, setHistory] = useState<{ at: string; inputs: Inputs; onTime: number; cost: number; kg: number }[]>([]);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(run ? run.inputs : pick(a));
+  const dirty = JSON.stringify(draft) !== JSON.stringify(run ? run.inputs : base);
   const doRun = () => {
-    const r = simulate({ ...a, ...draft });
+    const r = simulate({ ...eff, ...draft });
     const at = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     setRun({ r, at, inputs: draft });
     setHistory((h) => [{ at, inputs: draft, onTime: r.totals.onTime, cost: r.totals.cost, kg: r.totals.emissionsKg }, ...h].slice(0, 5));
   };
-  const reset = () => { setDraft(pick(a)); setRun(null); };
-  const apply = () => { if (!run) return; setA({ ...a, ...run.inputs }); setRun(null); toast("Scenario applied — it is now the workspace baseline"); };
+  const reset = () => { setPatch({}); setRun(null); };
+  const apply = () => { if (!run) return; setA({ ...a, ...Object.fromEntries(Object.entries(run.inputs).filter(([k, v]) => v !== base[k as keyof Inputs])) }); setPatch({}); setRun(null); toast("Scenario applied — it is now the workspace baseline"); };
   const b = sim.totals;
   const s = run?.r.totals;
   const rows: [string, (t: SimResult["totals"]) => number, (n: number) => string, boolean][] = [
@@ -38,23 +53,23 @@ export function Scenarios() {
     ["Peak grid import (kW)", (t) => t.peakGrid, (n) => n.toFixed(1), false],
     ["Storage wear proxy (equiv. cycles)", (t) => t.storageCycles, (n) => n.toFixed(2), false],
   ];
+  const liveNote = (k: "solarMult" | "tariffINR") => live?.parameters[k] != null ? ". Baseline uses the live value, so applying cannot override it" : "";
   const sliders: [keyof Inputs, string, number, number, number, (v: number) => string, string][] = [
-    ["requesting", "Vehicles requesting charge", 0, 19, 1, (v) => `${v}`, "Of 19 available vehicles; those below target are queued first"],
+    ["requesting", "Vehicles requesting charge", 0, Math.max(base.requesting, available), 1, (v) => `${v}`, `Of ${available} available vehicles; those below target are queued first`],
     ["reservePct", "Storage reserve", 0, 60, 5, (v) => `${v}%`, "Storage will not discharge below this"],
     ["gridLimitKW", "Grid import limit", 30, 150, 5, (v) => `${v} kW`, "Scheduler respects it; exceedances are flagged"],
-    ["solarMult", "Solar availability", 0, 1.5, 0.05, (v) => `× ${v.toFixed(2)}`, `Multiplies the ${DAY_NAMES[a.day]} weather factor (${DAY_SOLAR[a.day]})`],
-    ["tariffINR", "Standard energy price", 4, 16, 0.5, (v) => `₹${v.toFixed(1)}`, "per kWh; peak × " + a.peakMult],
+    ["solarMult", "Solar availability", 0, 1.5, 0.05, (v) => `× ${v.toFixed(2)}`, `Multiplies the ${DAY_NAMES[a.day]} weather factor (${DAY_SOLAR[a.day]})${liveNote("solarMult")}`],
+    ["tariffINR", "Standard energy price", 4, 16, 0.5, (v) => `₹${v.toFixed(1)}`, `per kWh; peak × ${a.peakMult}${liveNote("tariffINR")}`],
   ];
   return (
     <>
-      <PageHeader title="What-if simulator" sub="Change assumptions, run a deterministic scenario and compare it against the current baseline. Identical inputs always give identical results." />
       <div className="grid gap-5 lg:grid-cols-[360px_1fr]">
         <Panel title="Scenario inputs" sub="Baseline = current workspace assumptions">
           <div className="space-y-5">
             {sliders.map(([k, label, min, max, step, fmt, help]) => (
               <div key={k}>
-                <div className="flex items-baseline justify-between"><label htmlFor={`sc-${k}`} className="text-sm font-medium">{label}</label>{draft[k] !== pick(a)[k] && <span className="text-[11px] text-muted">baseline {fmt(pick(a)[k])}</span>}</div>
-                <div className="mt-1.5"><Slider id={`sc-${k}`} value={draft[k]} min={min} max={max} step={step} fmt={fmt} onChange={(v) => setDraft({ ...draft, [k]: v })} /></div>
+                <div className="flex items-baseline justify-between"><label htmlFor={`sc-${k}`} className="text-sm font-medium">{label}</label>{draft[k] !== base[k] && <span className="text-[11px] text-muted">baseline {fmt(base[k])}</span>}</div>
+                <div className="mt-1.5"><Slider id={`sc-${k}`} value={draft[k]} min={min} max={max} step={step} fmt={fmt} onChange={(v) => setPatch({ ...patch, [k]: v })} /></div>
                 <p className="mt-1 text-[11px] text-muted">{help}</p>
               </div>
             ))}
@@ -106,7 +121,7 @@ export function Scenarios() {
                     <span className="tnum text-xs text-muted">{h.at}</span>
                     <span className="tnum text-xs">{h.inputs.requesting} veh · {h.inputs.reservePct}% · {h.inputs.gridLimitKW} kW · ×{h.inputs.solarMult.toFixed(2)} · ₹{h.inputs.tariffINR}</span>
                     <span className="tnum text-xs">{h.onTime} on time · {inr(h.cost)} · {h.kg.toFixed(0)} kg</span>
-                    <Button size="sm" variant="ghost" onClick={() => setDraft(h.inputs)}>Load inputs</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setPatch(h.inputs)}>Load inputs</Button>
                   </li>
                 ))}
               </ul>
@@ -141,7 +156,7 @@ export function SystemView() {
   }, [sel, f, active, sim]);
   return (
     <>
-      <PageHeader title="System view" sub="Schematic of the simulated depot. Line thickness scales with power; moving traces show flow direction. Select an asset for detail." />
+      <p className="mb-3 text-sm text-muted">Line thickness scales with power; moving traces show flow direction. Select an asset for detail.</p>
       <Panel title={<span className="flex items-center gap-2">Schematic <Badge tone="warn">Simulated</Badge>{t >= NOW && <Badge tone="cyan">Forecast</Badge>}</span>} right={
         <div className="flex flex-wrap items-center gap-3">
           <Button size="sm" variant="secondary" onClick={() => { if (t >= STEPS - 1) setT(0); setPlaying(!playing); }} aria-label={playing ? "Pause timeline" : "Play timeline"}>{playing ? <Pause size={14} /> : <Play size={14} />}{playing ? "Pause" : "Play day"}</Button>
@@ -219,7 +234,7 @@ export function Alerts() {
 
 type Num = "reservePct" | "gridLimitKW" | "solarMult" | "tariffINR" | "peakMult" | "carbonG" | "requesting" | "storageStartPct" | "pvKWp" | "storageKWh" | "storageKW";
 const LIMITS: Record<Num, [number, number, string, string]> = {
-  requesting: [0, 19, "vehicles", "Vehicles requesting charge"],
+  requesting: [0, 0, "vehicles", "Vehicles requesting charge"], // max is the live fleet size, set in Settings
   reservePct: [0, 80, "%", "Storage reserve"],
   storageStartPct: [0, 100, "%", "Storage SoC at 00:00"],
   gridLimitKW: [20, 300, "kW", "Grid import limit"],
@@ -232,14 +247,17 @@ const LIMITS: Record<Num, [number, number, string, string]> = {
   storageKW: [5, 250, "kW", "Stationary battery power"],
 };
 export function Settings() {
-  const { a, change, resetAll } = useStore();
+  const { a, sim, live, change, resetAll } = useStore();
+  // Never below the saved value, so removing a vehicle cannot block saving.
+  const maxReq = Math.max(a.requesting, sim.vehicles.filter((v) => v.readiness !== "Unavailable").length);
+  const limits: typeof LIMITS = { ...LIMITS, requesting: [0, maxReq, "vehicles", "Vehicles requesting charge"] };
   const [d, setD] = useState<Record<string, string>>(() => Object.fromEntries(Object.keys(LIMITS).map((k) => [k, String(a[k as Num])])));
   const [day, setDay] = useState(a.day);
   const [fault, setFault] = useState(a.chargerFault);
   useEffect(() => { setD(Object.fromEntries(Object.keys(LIMITS).map((k) => [k, String(a[k as Num])]))); setDay(a.day); setFault(a.chargerFault); }, [a]);
   const errs: Record<string, string> = {};
   (Object.keys(LIMITS) as Num[]).forEach((k) => {
-    const [lo, hi, unit] = LIMITS[k];
+    const [lo, hi, unit] = limits[k];
     const n = Number(d[k]);
     if (d[k].trim() === "" || Number.isNaN(n)) errs[k] = "Enter a number.";
     else if (n < lo || n > hi) errs[k] = `Must be between ${lo} and ${hi} ${unit}.`;
@@ -267,7 +285,7 @@ export function Settings() {
           <Panel key={g} title={g} sub={adv ? `${ks.filter((k) => !!errs[k]).length ? "▲ Contains errors — " : ""}PV ${d.pvKWp} kWp · storage ${d.storageKWh} kWh / ${d.storageKW} kW` : undefined} collapsible={adv ? "set-adv" : undefined} defaultOpen={false}>
             <div className="grid gap-4 sm:grid-cols-2">
               {ks.map((k) => (
-                <Field key={k} id={`set-${k}`} label={`${LIMITS[k][3]} (${LIMITS[k][2]})`} error={errs[k]} help={`Range ${LIMITS[k][0]}–${LIMITS[k][1]} · default ${DEFAULTS[k]}`}>
+                <Field key={k} id={`set-${k}`} label={`${LIMITS[k][3]} (${LIMITS[k][2]})`} error={errs[k]} help={`Range ${limits[k][0]}–${limits[k][1]} · default ${DEFAULTS[k]}${(k === "solarMult" || k === "tariffINR" || k === "carbonG") && live?.parameters[k] != null ? ` · live value ${Number(live.parameters[k]!.toFixed(2))} is in use instead` : ""}`}>
                   <input id={`set-${k}`} inputMode="decimal" value={d[k]} aria-invalid={!!errs[k]} onChange={(e) => setD({ ...d, [k]: e.target.value })} className={inputCls} />
                 </Field>
               ))}
@@ -285,10 +303,7 @@ export function Settings() {
             <Field id="set-day" label="Demo day" help={`Weather factor ${DAY_SOLAR[day]}`}>
               <select id="set-day" value={day} onChange={(e) => setDay(Number(e.target.value))} className={inputCls}>{DAY_NAMES.map((n, i) => <option key={n} value={i}>{n} · solar ×{DAY_SOLAR[i]}</option>)}</select>
             </Field>
-            <Field id="set-cur" label="Currency" help="Only INR is modelled in this demo">
-              <select id="set-cur" disabled className={cx(inputCls, "opacity-60")}><option>INR (₹)</option></select>
-            </Field>
-            <div className="text-xs text-muted sm:col-span-2">Units: power kW · energy kWh · SoC/SoH % · emissions kg CO₂e · 15-minute timesteps.</div>
+            <div className="text-xs text-muted sm:col-span-2">Units: power kW · energy kWh · SoC/SoH % · emissions kg CO₂e · currency INR · 15-minute timesteps.</div>
           </div>
         </Panel>
         <div className="flex flex-wrap items-center gap-3 lg:col-span-2">
@@ -300,21 +315,28 @@ export function Settings() {
         </div>
       </form>
       <p className="mt-2 text-xs text-muted">“Reset entire simulation” also clears vehicle overrides, injected faults and strategy. Every change can be undone from the confirmation message.</p>
-      <div className="mt-5"><Note title="Fixed demo assets">20 vehicles; chargers DC-1/DC-2 30 kW and AC-1–AC-4 7.4 kW. Peak 17:00–22:00, off-peak 00:00–06:00 at 0.75× standard.</Note></div>
+      <div className="mt-5"><Note title="Fixed demo assets">{sim.vehicles.length} vehicles; chargers DC-1/DC-2 30 kW and AC-1–AC-4 7.4 kW. Peak 17:00–22:00, off-peak 00:00–06:00 at 0.75× standard.</Note></div>
     </>
   );
 }
 
 export function Methodology() {
+  const { sim } = useStore();
+  const count = (c: string) => sim.vehicles.filter((v) => v.cls === c).length;
   return (
     <>
       <PageHeader title="Methodology and about" sub="How the EVOS demo works, what the data is, and what it cannot tell you." />
       <div className="space-y-5">
-        <Panel title="Six-layer framework"><Architecture inApp /></Panel>
+        <Panel title="External data and ML forecast">
+          <ul className="list-disc space-y-2 pl-4 text-sm text-muted">
+            <li>The ML load forecast is a Random Forest trained on session-derived data from eight Chinese research stations. It is shown separately and never fed into the depot simulation.</li>
+            <li>India station data comes from Open Charge Map. There are no forecasts for those stations yet.</li>
+          </ul>
+        </Panel>
         <div className="grid gap-5 lg:grid-cols-2">
-          <Panel title="Explore dataset details" sub="20 vehicles · 6 chargers · 100 kWp PV · 100 kWh storage (defaults)" collapsible="me-data" defaultOpen={false}>
+          <Panel title="Explore dataset details" sub={`${sim.vehicles.length} vehicles · ${CHARGERS.length} chargers · ${sim.a.pvKWp} kWp PV · ${sim.a.storageKWh} kWh storage`} collapsible="me-data" defaultOpen={false}>
             <table className="w-full text-sm"><tbody className="divide-y divide-line">
-              {[["Fleet", "20 vehicles: 6 shuttle buses, 10 utility carts, 4 service vans — not a real fleet"], ["Chargers", "6: two 30 kW DC, four 7.4 kW AC; compatibility enforced"], ["Rooftop solar", "100 kWp capacity (not instantaneous output)"], ["Stationary battery", "100 kWh capacity; 50 kW power"], ["Reserve · grid limit", "20% · 80 kW (defaults, editable)"], ["Currency", "INR; illustrative tariffs"], ["Period", "One demo day in 15-minute steps; 7-day weather variation"]].map(([k, v]) => (
+              {[["Fleet", `${sim.vehicles.length} vehicles: ${[...new Set(sim.vehicles.map((v) => v.cls))].map((c) => `${count(c)} × ${c}`).join(", ")} — not a real fleet`], ["Chargers", "6: two 30 kW DC, four 7.4 kW AC; compatibility enforced"], ["Rooftop solar", `${sim.a.pvKWp} kWp capacity (not instantaneous output)`], ["Stationary battery", `${sim.a.storageKWh} kWh capacity; ${sim.a.storageKW} kW power`], ["Reserve · grid limit", `${sim.a.reservePct}% · ${sim.a.gridLimitKW} kW (editable)`], ["Currency", "INR; illustrative tariffs"], ["Period", "One demo day in 15-minute steps; 7-day weather variation"]].map(([k, v]) => (
                 <tr key={k}><th className="py-2.5 pr-4 text-left align-top font-medium">{k}</th><td className="py-2.5 text-muted">{v}</td></tr>
               ))}
             </tbody></table>
@@ -323,29 +345,22 @@ export function Methodology() {
             <ol className="list-decimal space-y-2.5 pl-4 text-sm text-muted">
               <li><b className="text-ink">Scheduler strategies</b> — FCFS (arrival order, full power, no site cap); rule-based (High priority first, then earliest departure); EVOS: weighted priority score (urgency 0.45, SoC deficit 0.2, low slack 0.2, service class 0.15); greedy placement on the compatible charger with earliest finish, delayed when the site power cap would be exceeded.</li>
               <li><b className="text-ink">Energy manager</b> — rule-based dispatch: PV first, surplus to storage; storage discharges at peak tariff or above the grid limit, never below reserve.</li>
-              <li><b className="text-ink">Forecasting</b> — profile-based expectation with bounds that widen with lead time.</li>
+              <li><b className="text-ink">Depot forecast</b> — the simulated profile after “now”; it is not the ML forecast.</li>
               <li><b className="text-ink">Battery health</b> — linear heuristic on cycles, age and fast-charge share, with an uncertainty band.</li>
               <li><b className="text-ink">Emissions</b> — grid kWh × constant carbon intensity vs a grid-only baseline.</li>
             </ol>
           </Panel>
           <Panel title="Limitations">
             <ul className="list-disc space-y-2 pl-4 text-sm text-muted">
-              <li>All values are simulated or estimated; no measured data or live connections exist.</li>
+              <li>Depot values are simulated or estimated; no depot telemetry is connected. Live solar, tariff and carbon values replace the saved assumptions when the backend provides them.</li>
               <li>The scheduler is a transparent heuristic, not an industrial optimiser; results are not guaranteed optimal.</li>
               <li>SoH estimates are not diagnoses; coefficients are illustrative and uncalibrated.</li>
               <li>Constant grid carbon intensity ignores hourly variation; lifecycle emissions are excluded.</li>
               <li>Battery wear is shown only as a storage cycle proxy and is not part of scheduling.</li>
             </ul>
           </Panel>
-          <Panel title="Provenance and future integration" sub="How real data and a backend will be connected" collapsible="me-prov" defaultOpen={false}>
-            <div className="mb-3 flex flex-wrap gap-2"><Badge tone="warn">Simulated</Badge><Badge tone="info">Estimated</Badge><Badge tone="cyan">Forecast</Badge><Badge>Measured — none yet</Badge></div>
-            <ol className="list-decimal space-y-2 pl-4 text-sm text-muted">
-              <li>Implement the service interfaces in <code>src/services</code> (vehicles, sessions, battery, energy, forecasting, scheduler, faults, datasets, simulation) with Supabase queries; UI components already consume only those interfaces.</li>
-              <li>Replace the demo-data module with adapters for fleet telematics and charger (e.g. OCPP) logs, each tagged with dataset and time range.</li>
-              <li>Add metered PV, storage and grid data alongside — never silently mixed with — simulated records.</li>
-              <li>Calibrate battery-health and forecasting models against observed data; publish error metrics.</li>
-              <li>Introduce an optimisation solver behind the same explainability interface.</li>
-            </ol>
+          <Panel title="Provenance" sub="How values are labelled" collapsible="me-prov" defaultOpen={false}>
+            <div className="flex flex-wrap gap-2"><Badge tone="warn">Simulated</Badge><Badge tone="info">Estimated</Badge><Badge tone="cyan">Forecast</Badge><Badge>Measured — no depot data</Badge></div>
           </Panel>
         </div>
         <p className="text-sm text-muted">EVOS — Electric Vehicles Operations and Sustainability. <Link to="/" className="font-medium text-[#0d7584] hover:underline">Return to the public website</Link>.</p>

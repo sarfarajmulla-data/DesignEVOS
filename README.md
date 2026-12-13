@@ -210,3 +210,8 @@ EVOS is released under the [MIT License](LICENSE).
 ## Contributing
 
 Keep changes focused, preserve provenance labels, never commit secrets, and distinguish verified functionality from future work in documentation.
+
+## Load forecast and station data
+
+The Load forecast and India stations pages use the EVOS ML service.
+See [docs/ML_INTEGRATION.md](docs/ML_INTEGRATION.md) for how they connect and how to run them.

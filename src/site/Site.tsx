@@ -3,9 +3,6 @@ import {
   ArrowRight,
   Menu,
   X,
-  Clock,
-  PlugZap,
-  Gauge,
   BatteryMedium,
   CalendarClock,
   Zap,
@@ -15,61 +12,25 @@ import {
   ChevronRight,
 } from "lucide-react"
 import {
-  Button,
   ButtonLink,
   SimBadge,
   cx,
-  useRevealAll,
-  Status,
 } from "../components/ui"
 import { Donut, Legend, TimeChart, C } from "../components/charts"
+import { H2, Hero, HowItWorks, Research, WRAP } from "./sections"
 import EnergySchematic from "../components/EnergySchematic"
-import logoArt from "../assets/evos-logo.jpg"
+import Logo from "../components/Logo"
 import { Link, scrollToId } from "../lib/router"
 import { useStore } from "../lib/store"
-import { NOW, fmtT, inr, STEPS } from "../lib/sim"
-
-const HERO_IMG =
-  "https://images.unsplash.com/photo-1707758283052-f1e3a2d42333?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1600"
-const SOLAR_IMG =
-  "https://images.unsplash.com/photo-1613665813446-82a78c468a1d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1400"
+import { NOW, fmtT, STEPS } from "../lib/sim"
 
 const NAV = [
-  { id: "overview", label: "Overview" },
-  { id: "how-it-works", label: "How It Works" },
+  { id: "how-it-works", label: "How it works" },
   { id: "capabilities", label: "Capabilities" },
+  { id: "research", label: "Forecast & stations" },
   { id: "sustainability", label: "Sustainability" },
+  { id: "trust", label: "Data trust" },
 ]
-
-export function Logo({ dark }: { dark?: boolean }) {
-  return (
-    <span className="inline-flex items-center gap-2.5">
-      {/* Brand mark: icon cropped from the supplied EVOS logo artwork. */}
-      <span
-        aria-hidden
-        className="relative block h-8 w-8 shrink-0 overflow-hidden rounded-lg bg-[#071624] ring-1 ring-white/10"
-      >
-        <img
-          src={logoArt}
-          alt=""
-          width={1024}
-          height={1024}
-          decoding="async"
-          className="absolute max-w-none"
-          style={{ width: 112, height: 112, left: -12.4, top: -40.5, clipPath: "inset(0 64.5% 0 0)" }}
-        />
-      </span>
-      <span
-        className={cx(
-          "text-[15px] font-semibold tracking-[0.14em]",
-          dark ? "text-white" : "text-ink",
-        )}
-      >
-        EVOS
-      </span>
-    </span>
-  )
-}
 
 const DEMO_MENU = [
   {
@@ -86,6 +47,7 @@ const DEMO_MENU = [
         "Compare FCFS, rule-based and EVOS",
       ],
       ["Energy manager", "/app/energy", "Solar, storage and grid flows"],
+      ["Driver view", "/app/driver", "Charge level, departure and free plugs"],
     ],
   },
   {
@@ -98,6 +60,7 @@ const DEMO_MENU = [
         "Estimated emissions vs baseline",
       ],
       ["Explainability", "/app/explain", "Why each decision was made"],
+      ["Load forecast", "/app/forecasts", "Next hour, research model"],
     ],
   },
   {
@@ -108,6 +71,7 @@ const DEMO_MENU = [
         "/app/datasets",
         "What is connected, and importing",
       ],
+      ["India stations", "/app/stations", "Open Charge Map registry"],
       ["Methodology", "/app/methodology", "Models, assumptions, limitations"],
     ],
   },
@@ -213,7 +177,7 @@ function DemoMenu() {
 function Header() {
   const [scrolled, setScrolled] = useState(false)
   const [open, setOpen] = useState(false)
-  const [active, setActive] = useState("overview")
+  const [active, setActive] = useState("")
   const bar = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let raf = 0
@@ -234,7 +198,7 @@ function Header() {
       (es) => es.forEach((e) => e.isIntersecting && setActive(e.target.id)),
       { rootMargin: "-45% 0px -50% 0px" },
     )
-    NAV.forEach((n) => {
+    ;[{ id: "overview" }, ...NAV].forEach((n) => {
       const el = document.getElementById(n.id)
       if (el) io.observe(el)
     })
@@ -267,7 +231,7 @@ function Header() {
         <button onClick={() => go("overview")} aria-label="EVOS home">
           <Logo dark />
         </button>
-        <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
+        <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
           {NAV.map((n) => (
             <button
               key={n.id}
@@ -291,16 +255,16 @@ function Header() {
             </button>
           ))}
         </nav>
-        <div className="hidden items-center gap-2 md:flex">
-          <div className="hidden lg:block">
+        <div className="hidden items-center gap-2 lg:flex">
+          <div className="hidden xl:block">
             <DemoMenu />
           </div>
           <ButtonLink to="/app/overview" size="sm">
-            Explore the framework
+            Open fleet manager
           </ButtonLink>
         </div>
         <button
-          className="grid h-11 w-11 place-items-center rounded-lg text-white md:hidden"
+          className="grid h-11 w-11 place-items-center rounded-lg text-white lg:hidden"
           aria-expanded={open}
           aria-controls="mnav"
           aria-label={open ? "Close menu" : "Open menu"}
@@ -321,7 +285,7 @@ function Header() {
       <div
         id="mnav"
         className={cx(
-          "overflow-hidden transition-[max-height,opacity] duration-250 ease-out md:hidden",
+          "overflow-hidden transition-[max-height,opacity] duration-250 ease-out lg:hidden",
           open
             ? "max-h-[80vh] overflow-y-auto opacity-100"
             : "max-h-0 opacity-0",
@@ -374,427 +338,6 @@ function Header() {
   )
 }
 
-function Eyebrow({ children, dark }: { children: string; dark?: boolean }) {
-  return (
-    <p
-      className={cx(
-        "text-xs font-semibold tracking-[0.16em] uppercase",
-        dark ? "text-cyan" : "text-teal",
-      )}
-    >
-      {children}
-    </p>
-  )
-}
-function H2({
-  children,
-  dark,
-  className,
-}: {
-  children: React.ReactNode
-  dark?: boolean
-  className?: string
-}) {
-  return (
-    <h2
-      className={cx(
-        "mt-3 text-3xl leading-[1.12] font-semibold tracking-tight text-balance md:text-[44px]",
-        dark ? "text-white" : "text-ink",
-        className,
-      )}
-    >
-      {children}
-    </h2>
-  )
-}
-
-function Hero() {
-  const img = useRef<HTMLImageElement>(null)
-  useEffect(() => {
-    if (
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-      window.innerWidth < 768
-    )
-      return
-    let raf = 0
-    const on = () => {
-      cancelAnimationFrame(raf)
-      raf = requestAnimationFrame(() => {
-        if (img.current && window.scrollY < 900)
-          img.current.style.transform = `translate3d(0,${window.scrollY * 0.12}px,0)`
-      })
-    }
-    window.addEventListener("scroll", on, { passive: true })
-    return () => {
-      window.removeEventListener("scroll", on)
-      cancelAnimationFrame(raf)
-    }
-  }, [])
-  return (
-    <section
-      id="overview"
-      tabIndex={-1}
-      className="relative isolate flex min-h-[92vh] items-end overflow-hidden bg-deep outline-none"
-    >
-      <img
-        ref={img}
-        src={HERO_IMG}
-        srcSet={`${HERO_IMG.replace("w=1600", "w=800")} 800w, ${HERO_IMG} 1600w`}
-        sizes="100vw"
-        width={1600}
-        height={1622}
-        fetchPriority="high"
-        decoding="async"
-        alt="Electric vehicle connected to a charging station at night"
-        className="hero-img absolute inset-0 -z-10 h-[115%] w-full object-cover object-[70%_center] opacity-70"
-      />
-      <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,#0B1220_8%,rgba(11,18,32,.88)_40%,rgba(11,18,32,.25)_100%)]" />
-      <div className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-deep to-transparent" />
-      <div className="mx-auto w-full max-w-[1200px] px-5 pt-32 pb-20 md:px-8 md:pb-28">
-        <div className="max-w-2xl">
-          <div className="reveal">
-            <Eyebrow dark>
-              Electric Vehicles Operations & Sustainability
-            </Eyebrow>
-          </div>
-          <h1
-            className="reveal mt-5 text-[40px] leading-[1.04] font-semibold tracking-tight text-white md:text-[64px]"
-            style={{ ["--d" as string]: 1 }}
-          >
-            Smarter EV fleet operations.{" "}
-            <span className="text-white/55">Clearer energy decisions.</span>
-          </h1>
-          <p
-            className="reveal mt-6 max-w-xl text-[17px] leading-relaxed text-white/72"
-            style={{ ["--d" as string]: 2 }}
-          >
-            EVOS is a software framework for exploring how fleet scheduling,
-            charging, energy management and sustainability analytics can work
-            together—while keeping vehicle readiness, battery health, energy
-            cost and carbon impact in view.
-          </p>
-          <div
-            className="reveal mt-9 flex flex-wrap gap-3"
-            style={{ ["--d" as string]: 3 }}
-          >
-            <ButtonLink to="/app/overview" size="lg">
-              Open fleet manager <ArrowRight size={16} />
-            </ButtonLink>
-            <Button
-              variant="onDark"
-              size="lg"
-              onClick={() => scrollToId("how-it-works")}
-            >
-              See how it works
-            </Button>
-          </div>
-          <div
-            className="reveal mt-5 grid max-w-xl gap-3 sm:grid-cols-2"
-            style={{ ["--d" as string]: 3 }}
-          >
-            <ButtonLink
-              to="/app/overview"
-              variant="secondary"
-              className="justify-start border-white/15 bg-white/8 text-left text-white hover:bg-white/15"
-            >
-              <span>
-                <span className="block text-sm font-semibold">EV fleet manager</span>
-                <span className="mt-0.5 block text-xs font-normal text-white/60">Monitor chargers, fleet readiness, energy and alerts.</span>
-              </span>
-            </ButtonLink>
-            <ButtonLink
-              to="/app/driver"
-              variant="secondary"
-              className="justify-start border-white/15 bg-white/8 text-left text-white hover:bg-white/15"
-            >
-              <span>
-                <span className="block text-sm font-semibold">Driver view</span>
-                <span className="mt-0.5 block text-xs font-normal text-white/60">Check SoC, charging progress, departure and available plugs.</span>
-              </span>
-            </ButtonLink>
-          </div>
-        </div>
-        <dl
-          className="reveal mt-16 grid max-w-2xl grid-cols-3 gap-6 border-t border-white/10 pt-6"
-          style={{ ["--d" as string]: 4 }}
-        >
-          {[
-            ["Flexible", "editable vehicle registry"],
-            ["6", "chargers · DC & AC"],
-            ["100 kWp", "rooftop PV · reference case"],
-          ].map(([v, l]) => (
-            <div key={l}>
-              <dt className="sr-only">{l}</dt>
-              <dd className="tnum text-xl font-semibold text-white md:text-2xl">
-                {v}
-              </dd>
-              <dd className="mt-1 text-xs text-white/55">{l}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-    </section>
-  )
-}
-
-function Challenge() {
-  const items = [
-    {
-      icon: Clock,
-      t: "Vehicle readiness",
-      d: "Each vehicle has a departure time and a minimum state of charge (SoC—how full the battery is). Missing either disrupts service.",
-    },
-    {
-      icon: PlugZap,
-      t: "Charger contention",
-      d: "Fewer chargers than vehicles, with different power levels and connector compatibility, means someone always waits.",
-    },
-    {
-      icon: Gauge,
-      t: "Energy cost and grid constraints",
-      d: "Tariffs change through the day and the site connection has an import limit that simultaneous charging can exceed.",
-    },
-    {
-      icon: BatteryMedium,
-      t: "Battery wear and emissions",
-      d: "Fast charging and deep cycles age batteries; grid electricity carries a carbon cost that varies with the source.",
-    },
-  ]
-  return (
-    <section id="challenge" className="bg-white py-24 md:py-32">
-      <div className="mx-auto grid max-w-[1200px] gap-14 px-5 md:px-8 lg:grid-cols-[1fr_1.15fr] lg:gap-20">
-        <div className="reveal lg:sticky lg:top-28 lg:self-start">
-          <Eyebrow>The challenge</Eyebrow>
-          <H2>
-            EV charging is a coordination problem—not just a power problem.
-          </H2>
-          <p className="mt-6 text-[17px] leading-relaxed text-muted">
-            Fleet operators must balance departure deadlines, charger
-            availability, charging demand, energy prices, renewable generation,
-            grid limits and battery ageing. Optimising one factor in isolation
-            can create trade-offs elsewhere.
-          </p>
-        </div>
-        <ol className="divide-y divide-line border-y border-line">
-          {items.map((it, i) => (
-            <li
-              key={it.t}
-              className="reveal group flex gap-5 py-7"
-              style={{ ["--d" as string]: i }}
-            >
-              <span className="tnum pt-0.5 text-sm font-medium text-muted/70">
-                0{i + 1}
-              </span>
-              <div className="flex-1">
-                <h3 className="flex items-center gap-2.5 text-lg font-semibold text-ink">
-                  <it.icon size={18} className="text-teal" aria-hidden />
-                  {it.t}
-                </h3>
-                <p className="mt-2 leading-relaxed text-muted">{it.d}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
-  )
-}
-
-function Approach() {
-  const steps = [
-    { t: "Fleet & requests", d: "Vehicles, SoC, departures, chargers" },
-    { t: "Intelligence", d: "Scheduler, energy manager, forecasts" },
-    { t: "Charging & energy decisions", d: "Slots, power, source mix" },
-    { t: "Outcomes", d: "Readiness, cost, wear, emissions" },
-  ]
-  return (
-    <section id="approach" className="bg-soft py-24 md:py-32">
-      <div className="mx-auto max-w-[1200px] px-5 md:px-8">
-        <div className="reveal max-w-3xl">
-          <Eyebrow>The EVOS approach</Eyebrow>
-          <H2>Connect the decisions that are usually treated separately.</H2>
-          <p className="mt-6 text-[17px] leading-relaxed text-muted">
-            EVOS brings fleet, charging, energy and sustainability signals into
-            one framework. A scheduler considers urgency and constraints; energy
-            management compares available sources; analytics make outcomes and
-            trade-offs easier to inspect.
-          </p>
-        </div>
-        <ol
-          className="reveal mt-14 grid gap-3 md:grid-cols-4 md:gap-0"
-          aria-label="EVOS flow"
-        >
-          {steps.map((s, i) => (
-            <li key={s.t} className="relative flex md:block">
-              <div
-                className={cx(
-                  "flex-1 rounded-xl border p-5 md:mr-8",
-                  i === 1
-                    ? "border-cyan/40 bg-deep text-white"
-                    : "border-line bg-white",
-                )}
-              >
-                <span
-                  className={cx(
-                    "tnum text-xs font-medium",
-                    i === 1 ? "text-cyan" : "text-teal",
-                  )}
-                >
-                  Step {i + 1}
-                </span>
-                <h3
-                  className={cx(
-                    "mt-2 font-semibold",
-                    i === 1 ? "text-white" : "text-ink",
-                  )}
-                >
-                  {s.t}
-                </h3>
-                <p
-                  className={cx(
-                    "mt-1 text-sm",
-                    i === 1 ? "text-white/65" : "text-muted",
-                  )}
-                >
-                  {s.d}
-                </p>
-              </div>
-              {i < 3 && (
-                <svg
-                  className="absolute top-1/2 right-0 hidden h-4 w-8 -translate-y-1/2 md:block"
-                  viewBox="0 0 32 16"
-                  aria-hidden
-                >
-                  <path
-                    d="M2 8h24m-5-5 5 5-5 5"
-                    fill="none"
-                    stroke="#18B7C9"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              )}
-            </li>
-          ))}
-        </ol>
-        <Architecture />
-      </div>
-    </section>
-  )
-}
-
-const LAYERS = [
-  {
-    n: "User Layer",
-    d: "Operator and reviewer inputs: departure needs, overrides, scenario assumptions and decisions.",
-  },
-  {
-    n: "Fleet Layer",
-    d: "Simulated vehicles, chargers, rooftop PV, stationary battery, grid connection and fault scenarios.",
-  },
-  {
-    n: "Data Layer",
-    d: "Validation, storage, provenance and an audit trail so every value can be traced to its source.",
-  },
-  {
-    n: "Intelligence Layer",
-    d: "Scheduler, energy manager, forecasting, battery-health estimation, maintenance signals and explainability.",
-  },
-  {
-    n: "Analytics Layer",
-    d: "Operational, energy, battery, environmental and trust metrics computed from the same model.",
-  },
-  {
-    n: "Visualization Layer",
-    d: "This website, the dashboard, charts, the live-system schematic and scenario comparison.",
-  },
-]
-export function Architecture({ inApp }: { inApp?: boolean }) {
-  const [sel, setSel] = useState(3)
-  return (
-    <div
-      className={cx(
-        "grid gap-8 lg:grid-cols-[1.1fr_1fr] lg:items-center",
-        inApp ? "" : "reveal mt-20",
-      )}
-    >
-      <div>
-        {!inApp && (
-          <h3 className="text-2xl font-semibold tracking-tight text-ink">
-            A six-layer architecture
-          </h3>
-        )}
-        {!inApp && (
-          <p className="mt-3 max-w-md text-muted">
-            Each layer has one responsibility. Select a layer to see what it
-            does.
-          </p>
-        )}
-        <div
-          className={cx(
-            "rounded-xl border border-line bg-white p-6",
-            !inApp && "mt-6",
-          )}
-          aria-live="polite"
-        >
-          <span className="tnum text-xs font-medium text-teal">
-            Layer {6 - sel} of 6
-          </span>
-          <h4 key={sel} className="fade-in mt-1 text-lg font-semibold">
-            {LAYERS[5 - sel].n}
-          </h4>
-          <p
-            key={`d${sel}`}
-            className="fade-in mt-2 leading-relaxed text-muted"
-          >
-            {LAYERS[5 - sel].d}
-          </p>
-        </div>
-      </div>
-      <ul className="space-y-2" aria-label="Architecture layers, top to bottom">
-        {LAYERS.slice()
-          .reverse()
-          .map((l, i) => (
-            <li key={l.n}>
-              <button
-                onClick={() => setSel(i)}
-                aria-pressed={sel === i}
-                className={cx(
-                  "group flex w-full items-center justify-between rounded-xl border px-5 py-4 text-left transition-[background-color,border-color,transform] duration-200 ease-out",
-                  sel === i
-                    ? "border-deep bg-deep text-white"
-                    : "border-line bg-white hover:border-[#b8c6d6] hover:translate-x-1",
-                )}
-                style={{ marginLeft: `${(5 - i) * 0}px` }}
-              >
-                <span className="flex items-center gap-4">
-                  <span
-                    className={cx(
-                      "tnum text-xs",
-                      sel === i ? "text-cyan" : "text-muted",
-                    )}
-                  >
-                    {String(6 - i).padStart(2, "0")}
-                  </span>
-                  <span className="font-medium">{l.n}</span>
-                </span>
-                <ChevronRight
-                  size={16}
-                  className={cx(
-                    "transition-transform duration-200",
-                    sel === i ? "text-cyan translate-x-0.5" : "text-muted",
-                  )}
-                  aria-hidden
-                />
-              </button>
-            </li>
-          ))}
-      </ul>
-    </div>
-  )
-}
-
 const CAPS = [
   {
     icon: CalendarClock,
@@ -816,8 +359,8 @@ const CAPS = [
   },
   {
     icon: Activity,
-    t: "Forecasting",
-    d: "Explore expected demand, solar availability and energy outcomes across a selected time horizon.",
+    t: "Demand outlook",
+    d: "See expected depot demand for the rest of the simulated day. This outlook comes from the simulation, not the research model.",
     to: "/app/forecasts",
   },
   {
@@ -835,7 +378,6 @@ const CAPS = [
 ]
 function Capabilities() {
   const [i, setI] = useState(0)
-  const { sim } = useStore()
   const c = CAPS[i]
   return (
     <section
@@ -843,18 +385,15 @@ function Capabilities() {
       tabIndex={-1}
       className="bg-white py-24 outline-none md:py-32"
     >
-      <div className="mx-auto max-w-[1200px] px-5 md:px-8">
-        <div className="reveal flex flex-wrap items-end justify-between gap-6">
-          <div className="max-w-2xl">
-            <Eyebrow>Capabilities</Eyebrow>
-            <H2>Six capabilities, one shared model.</H2>
-          </div>
+      <div className={WRAP}>
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <H2>What you can try</H2>
           <p className="max-w-sm text-muted">
-            Every screen reads from the same simulation, so a schedule change
+            These previews read the same simulated depot, so a schedule change
             shows up in energy, cost and emissions.
           </p>
         </div>
-        <div className="reveal mt-14 grid gap-10 lg:grid-cols-[1fr_1.2fr]">
+        <div className="mt-12 grid gap-10 lg:grid-cols-[1fr_1.2fr]">
           <ul
             role="tablist"
             aria-label="Capabilities"
@@ -866,7 +405,6 @@ function Capabilities() {
                   role="tab"
                   aria-selected={k === i}
                   onClick={() => setI(k)}
-                  onMouseEnter={() => setI(k)}
                   className="group flex w-full items-start gap-4 py-5 text-left"
                 >
                   <x.icon
@@ -925,9 +463,6 @@ function Capabilities() {
             >
               Open in the demo <ArrowRight size={14} />
             </Link>
-            <span className="sr-only">
-              {sim.totals.requested} sessions scheduled.
-            </span>
           </div>
         </div>
       </div>
@@ -966,14 +501,18 @@ function CapPreview({ i }: { i: number }) {
     )
   if (i === 1)
     return (
-      <EnergySchematic
-        assets={sim.a}
-        f={sim.flows[52]}
-        sessions={sim.sessions}
-        faultAC4={sim.a.chargerFault}
-        dark
-        compact
-      />
+      <div className="overflow-x-auto">
+        <div className="min-w-[520px]">
+          <EnergySchematic
+            assets={sim.a}
+            f={sim.flows[52]}
+            sessions={sim.sessions}
+            faultAC4={sim.a.chargerFault}
+            dark
+            compact
+          />
+        </div>
+      </div>
     )
   if (i === 2)
     return (
@@ -1017,7 +556,7 @@ function CapPreview({ i }: { i: number }) {
       <TimeChart
         dark
         title="Demand forecast"
-        summary="Solid line is what was measured up to 10:00; the dashed line after it is the expected demand."
+        summary="Solid line is simulated demand up to 10:00; the dashed line after it is the expected demand."
         unit="kW"
         height={230}
         xLabels={hrs.map(fmtT)}
@@ -1124,231 +663,139 @@ function CapPreview({ i }: { i: number }) {
   )
 }
 
-function HowItWorks() {
-  const steps = [
-    [
-      "Model the context",
-      "Vehicles, chargers, energy assets, limits and requests.",
-    ],
-    [
-      "Evaluate constraints and priorities",
-      "Readiness, power, energy assumptions and battery considerations.",
-    ],
-    [
-      "Inspect outcomes",
-      "Assignments, energy use, estimated cost, battery implications and sustainability metrics.",
-    ],
-    ["Compare scenarios", "Change assumptions and inspect how outcomes shift."],
-  ]
-  return (
-    <section
-      id="how-it-works"
-      tabIndex={-1}
-      className="bg-deep py-24 text-white outline-none md:py-32"
-    >
-      <div className="mx-auto max-w-[1200px] px-5 md:px-8">
-        <div className="reveal max-w-2xl">
-          <Eyebrow dark>How it works</Eyebrow>
-          <H2 dark>Four steps from context to comparison.</H2>
-        </div>
-        <ol className="mt-16 grid gap-px overflow-hidden rounded-2xl bg-white/8 md:grid-cols-2 lg:grid-cols-4">
-          {steps.map(([t, d], i) => (
-            <li
-              key={t}
-              className="reveal bg-deep p-7 lg:min-h-64"
-              style={{ ["--d" as string]: i }}
-            >
-              <span className="tnum grid h-9 w-9 place-items-center rounded-full border border-cyan/40 text-sm font-medium text-cyan">
-                {i + 1}
-              </span>
-              <h3 className="mt-8 text-lg font-semibold">{t}</h3>
-              <p className="mt-2 leading-relaxed text-white/60">{d}</p>
-            </li>
-          ))}
-        </ol>
-        <details className="reveal group mt-8 rounded-xl border border-white/10 open:bg-white/[0.03]">
-          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-5 text-sm font-medium text-white/85 hover:text-white">
-            View the technical method behind each step
-            <ChevronRight
-              size={16}
-              aria-hidden
-              className="text-cyan transition-transform duration-200 group-open:rotate-90"
-            />
-          </summary>
-          <ol className="grid gap-5 px-5 pb-5 text-sm leading-relaxed text-white/60 md:grid-cols-2">
-            <li>
-              <b className="text-white">Model.</b> 15-minute timesteps over a
-              demo day; vehicles, chargers, PV, storage and grid limit come from
-              an editable configuration.
-            </li>
-            <li>
-              <b className="text-white">Evaluate.</b> Three strategies —
-              first-come-first-served, rule-based earliest-deadline and the EVOS
-              weighted heuristic — place sessions on compatible chargers within
-              a site power cap.
-            </li>
-            <li>
-              <b className="text-white">Inspect.</b> A rule-based dispatch
-              serves demand from PV, then storage (above reserve), then grid;
-              cost and emissions are calculated from tariff and carbon-intensity
-              assumptions.
-            </li>
-            <li>
-              <b className="text-white">Compare.</b> Deterministic: identical
-              inputs give identical outputs, so scenario differences reflect
-              only the changed assumptions.
-            </li>
-          </ol>
-        </details>
-      </div>
-    </section>
-  )
-}
-
 function Sustainability() {
   const { sim } = useStore()
   const t = sim.totals
+  const max = Math.max(t.emissionsKg, t.baselineKg, 1)
+  const bars = [
+    ["EVOS scenario", t.emissionsKg, "bg-teal"],
+    ["Grid-only baseline", t.baselineKg, "bg-idle"],
+  ] as const
   return (
     <section
       id="sustainability"
       tabIndex={-1}
-      className="bg-white py-24 outline-none md:py-32"
+      className="bg-soft py-24 outline-none md:py-32"
     >
-      <div className="mx-auto grid max-w-[1200px] gap-14 px-5 md:px-8 lg:grid-cols-2 lg:items-center lg:gap-20">
-        <div className="reveal relative order-2 lg:order-1">
-          <img
-            src={SOLAR_IMG}
-            srcSet={`${SOLAR_IMG.replace("w=1400", "w=700")} 700w, ${SOLAR_IMG} 1400w`}
-            sizes="(min-width:1024px) 560px, 100vw"
-            width={1400}
-            height={1050}
-            alt="Rows of rooftop solar panels"
-            className="aspect-[4/3] w-full rounded-2xl bg-soft object-cover"
-            loading="lazy"
-            decoding="async"
-          />
-          <div className="absolute right-4 bottom-4 left-4 rounded-xl border border-white/60 bg-white/95 p-5 backdrop-blur md:right-auto md:left-6 md:bottom-6 md:w-80">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-muted">
-                Demo day, estimated
-              </span>
+      <div className={cx(WRAP, "grid gap-12 lg:grid-cols-2 lg:gap-20")}>
+        <div>
+          <H2>Emissions, with the assumptions on show</H2>
+          <p className="mt-6 text-[17px] leading-relaxed text-muted">
+            Results depend on data quality, grid carbon intensity and the
+            scenario. EVOS does not promise a fixed reduction.
+          </p>
+          <div className="mt-8 rounded-2xl border border-line bg-white p-6">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-medium">Demo day, estimated CO₂e</p>
               <SimBadge label="Simulated" />
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-4">
-              <div>
-                <div className="tnum text-2xl font-semibold">
-                  {t.emissionsKg.toFixed(0)}
-                  <span className="ml-1 text-sm text-muted">kg CO₂e</span>
+            {bars.map(([label, kg, color]) => (
+              <div key={label} className="mt-5">
+                <p className="flex justify-between text-sm">
+                  <span className="text-muted">{label}</span>
+                  <span className="tnum font-semibold">{kg.toFixed(0)} kg</span>
+                </p>
+                <div className="mt-2 h-2.5 rounded-full bg-soft">
+                  <div
+                    className={cx("h-full rounded-full", color)}
+                    style={{ width: `${(kg / max) * 100}%` }}
+                  />
                 </div>
-                <div className="text-xs text-muted">EVOS scenario</div>
               </div>
-              <div>
-                <div className="tnum text-2xl font-semibold text-muted">
-                  {t.baselineKg.toFixed(0)}
-                  <span className="ml-1 text-sm">kg</span>
-                </div>
-                <div className="text-xs text-muted">Grid-only baseline</div>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
-        <div className="reveal order-1 lg:order-2">
-          <Eyebrow>Sustainability</Eyebrow>
-          <H2>Make environmental trade-offs visible.</H2>
-          <p className="mt-6 text-[17px] leading-relaxed text-muted">
-            Results depend on assumptions, data quality, grid carbon intensity
-            and the scenario being evaluated. EVOS shows these clearly and does
-            not promise a fixed reduction in emissions.
-          </p>
-          <ul className="mt-8 space-y-4 border-t border-line pt-6 text-sm">
-            {[
-              [
-                "Comparison baseline",
-                "All demand met from grid import, same day and schedule",
-              ],
-              [
-                "Grid carbon intensity",
-                `${sim.a.carbonG} g CO₂e/kWh — editable assumption`,
-              ],
-              [
-                "Photovoltaic (PV) output",
-                "Modelled from 100 kWp capacity and a daily weather factor",
-              ],
-            ].map(([k, v]) => (
-              <li key={k} className="flex justify-between gap-6">
-                <span className="font-medium text-ink">{k}</span>
-                <span className="text-right text-muted">{v}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <dl className="divide-y divide-line self-end border-y border-line text-sm">
+          {[
+            [
+              "Comparison baseline",
+              "All demand met from grid import, same day and schedule",
+            ],
+            [
+              "Grid carbon intensity",
+              `${sim.a.carbonG} g CO₂e/kWh, editable assumption`,
+            ],
+            [
+              "Solar output",
+              `Modelled from ${sim.a.pvKWp} kWp capacity and a daily weather factor`,
+            ],
+          ].map(([k, v]) => (
+            <div key={k} className="flex justify-between gap-6 py-5">
+              <dt className="font-medium">{k}</dt>
+              <dd className="max-w-[60%] text-right text-muted">{v}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </section>
   )
 }
 
+const PROVENANCE = [
+  [
+    "Measured",
+    "Recorded by an external source",
+    "External research datasets and the station registry. Nothing at this depot is measured.",
+  ],
+  [
+    "Simulated",
+    "Generated by the EVOS demo model",
+    "Depot fleet, chargers and energy flows",
+  ],
+  [
+    "Estimated",
+    "Derived with a stated method",
+    "Battery health, emissions, cost, research station power",
+  ],
+  [
+    "Forecast",
+    "Expected values for a future period",
+    "Depot demand and solar outlook; next-hour load at research stations",
+  ],
+]
+
 function Trust() {
-  const rows = [
-    [
-      "Measured",
-      "Observed from a connected source",
-      "None in this demo",
-      "neutral",
-    ],
-    [
-      "Simulated",
-      "Generated by the EVOS demo model",
-      "Fleet, chargers, energy flows",
-      "warn",
-    ],
-    [
-      "Estimated",
-      "Derived with a stated method and uncertainty",
-      "Battery health, emissions, cost",
-      "info",
-    ],
-    [
-      "Forecast",
-      "Expected values for a selected period",
-      "Demand and solar availability",
-      "cyan",
-    ],
-  ] as const
   return (
-    <section id="trust" className="bg-soft py-24 md:py-32">
-      <div className="mx-auto grid max-w-[1200px] gap-14 px-5 md:px-8 lg:grid-cols-[1fr_1.2fr] lg:gap-20">
-        <div className="reveal">
-          <Eyebrow>Trust and explainability</Eyebrow>
-          <H2>Decisions should be inspectable, not mysterious.</H2>
+    <section
+      id="trust"
+      tabIndex={-1}
+      className="bg-white py-24 outline-none md:py-32"
+    >
+      <div
+        className={cx(WRAP, "grid gap-12 lg:grid-cols-[1fr_1.4fr] lg:gap-20")}
+      >
+        <div>
+          <H2>Know where each number comes from</H2>
           <p className="mt-6 text-[17px] leading-relaxed text-muted">
-            EVOS shows the inputs, constraints, reasons, alternatives and data
-            status behind a recommendation—and separates measured observations
-            from simulations, estimates and forecasts.
+            EVOS labels data so that measurements, simulations, estimates and
+            forecasts are not mistaken for one another.
           </p>
           <ButtonLink to="/app/explain" variant="secondary" className="mt-8">
-            View a decision rationale <ArrowRight size={15} />
+            View a decision rationale <ArrowRight size={15} aria-hidden />
           </ButtonLink>
         </div>
-        <div className="reveal overflow-hidden rounded-2xl border border-line bg-white">
+        <div className="overflow-hidden rounded-2xl border border-line">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Data provenance categories</caption>
-            <thead className="bg-soft/60 text-xs text-muted">
+            <thead className="bg-soft text-xs text-muted">
               <tr>
-                <th className="px-5 py-3 font-medium">Label</th>
-                <th className="px-5 py-3 font-medium">Meaning</th>
+                <th className="px-4 py-3 font-medium md:px-5">Label</th>
                 <th className="hidden px-5 py-3 font-medium sm:table-cell">
-                  Used for
+                  Meaning
                 </th>
+                <th className="px-4 py-3 font-medium md:px-5">Used for</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {rows.map(([l, m, u]) => (
+              {PROVENANCE.map(([l, m, u]) => (
                 <tr key={l}>
-                  <td className="px-5 py-4 font-semibold">{l}</td>
-                  <td className="px-5 py-4 text-muted">{m}</td>
-                  <td className="hidden px-5 py-4 text-muted sm:table-cell">
-                    {u}
+                  <th scope="row" className="px-4 py-4 align-top md:px-5">
+                    {l}
+                  </th>
+                  <td className="hidden px-5 py-4 align-top text-muted sm:table-cell">
+                    {m}
                   </td>
+                  <td className="px-4 py-4 align-top text-muted md:px-5">{u}</td>
                 </tr>
               ))}
             </tbody>
@@ -1359,155 +806,19 @@ function Trust() {
   )
 }
 
-function Preview() {
-  const { sim, alerts, acked } = useStore()
-  const t = sim.totals
-  const ready = sim.vehicles.filter((v) => v.readiness === "Ready").length
-  const active = alerts.filter((a) => !acked.has(a.id)).length
-  return (
-    <section id="preview" className="bg-white py-24 md:py-32">
-      <div className="mx-auto max-w-[1200px] px-5 md:px-8">
-        <div className="reveal flex flex-wrap items-end justify-between gap-6">
-          <div className="max-w-2xl">
-            <Eyebrow>Product preview</Eyebrow>
-            <H2>One calm view of the whole operation.</H2>
-          </div>
-          <ButtonLink to="/app/overview" variant="secondary">
-            Explore the dashboard <ArrowRight size={15} />
-          </ButtonLink>
-        </div>
-        <div className="reveal mt-12 overflow-hidden rounded-2xl border border-line bg-soft p-3 shadow-[0_30px_60px_-30px_rgba(11,18,32,.25)] md:p-5">
-          <div className="rounded-xl bg-white p-5 md:p-7">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
-              <div>
-                <div className="text-sm font-semibold">
-                  Overview · {fmtT(NOW)} demo day
-                </div>
-                <div className="text-xs text-muted">
-                  Depot model · 20 vehicles · 6 chargers
-                </div>
-              </div>
-              <SimBadge />
-            </div>
-            <div className="grid gap-8 pt-6 lg:grid-cols-[1fr_1.4fr]">
-              <div className="grid grid-cols-2 gap-x-6 gap-y-7">
-                <div>
-                  <div className="text-xs text-muted">Fleet readiness</div>
-                  <div className="tnum mt-1 text-3xl font-semibold">
-                    {ready}
-                    <span className="text-base text-muted">/20</span>
-                  </div>
-                </div>
-                <div>
-                  <div className="text-xs text-muted">Energy today</div>
-                  <div className="tnum mt-1 text-3xl font-semibold">
-                    {t.load.toFixed(0)}
-                    <span className="ml-1 text-base text-muted">kWh</span>
-                  </div>
-                </div>
-                <div>
-                  <div className="text-xs text-muted">Renewable share</div>
-                  <div className="tnum mt-1 text-3xl font-semibold">
-                    {Math.round(t.renewableShare * 100)}%
-                  </div>
-                </div>
-                <div>
-                  <div className="text-xs text-muted">Estimated cost</div>
-                  <div className="tnum mt-1 text-3xl font-semibold">
-                    {inr(t.cost)}
-                  </div>
-                </div>
-                <div className="col-span-2 rounded-lg bg-soft p-4">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium">Active alerts</span>
-                    <span className="tnum text-muted">{active}</span>
-                  </div>
-                  <ul className="mt-2 space-y-1.5">
-                    {alerts.slice(0, 3).map((a) => (
-                      <li
-                        key={a.id}
-                        className="flex items-center gap-2 text-sm"
-                      >
-                        <Status s={a.severity} />
-                        <span className="truncate">
-                          {a.asset} · {a.title}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-              <div>
-                <div className="mb-2 text-sm font-medium">
-                  Energy mix through the day
-                </div>
-                <TimeChart
-                  title="Energy mix"
-                  summary="Solar covers most charging at midday; the grid fills the gaps in the morning and evening."
-                  unit="kW"
-                  height={250}
-                  xLabels={sim.flows.map((f) => fmtT(f.t))}
-                  marker={{ x: NOW, label: "Now" }}
-                  series={[
-                    {
-                      key: "pv",
-                      label: "PV to load",
-                      color: C.teal,
-                      kind: "area",
-                      stack: true,
-                      values: sim.flows.map((f) => f.pvToLoad),
-                    },
-                    {
-                      key: "st",
-                      label: "Storage",
-                      color: C.storage,
-                      kind: "area",
-                      stack: true,
-                      values: sim.flows.map((f) => f.storageToLoad),
-                    },
-                    {
-                      key: "gr",
-                      label: "Grid",
-                      color: "#AEB9C7",
-                      kind: "area",
-                      stack: true,
-                      values: sim.flows.map((f) => f.grid),
-                    },
-                  ]}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  )
-}
-
 function Closing() {
   return (
-    <section
-      id="cta"
-      className="relative overflow-hidden bg-deep py-24 text-white md:py-32"
-    >
+    <section id="cta" className="border-b border-white/8 bg-deep py-20 text-white">
       <div
-        aria-hidden
-        className="absolute inset-0 bg-[radial-gradient(60%_80%_at_80%_100%,rgba(24,183,201,.18),transparent_70%)]"
-      />
-      <div className="relative mx-auto max-w-[1200px] px-5 text-center md:px-8">
-        <h2 className="reveal mx-auto max-w-3xl text-3xl leading-[1.1] font-semibold tracking-tight md:text-5xl">
-          Explore the system.{" "}
-          <span className="text-white/55">Understand the trade-offs.</span>
-        </h2>
-        <div
-          className="reveal mt-10 flex flex-wrap justify-center gap-3"
-          style={{ ["--d" as string]: 1 }}
-        >
+        className={cx(WRAP, "flex flex-wrap items-center justify-between gap-8")}
+      >
+        <H2>Open the depot</H2>
+        <div className="flex flex-wrap gap-3">
           <ButtonLink to="/app/overview" size="lg">
-            Open the EVOS demo <ArrowRight size={16} />
+            Open fleet manager <ArrowRight size={16} aria-hidden />
           </ButtonLink>
-          <ButtonLink to="/app/methodology" variant="onDark" size="lg">
-            Explore the methodology
+          <ButtonLink to="/app/driver" variant="onDark" size="lg">
+            Open driver view
           </ButtonLink>
         </div>
       </div>
@@ -1517,8 +828,13 @@ function Closing() {
 
 export function Footer() {
   return (
-    <footer className="border-t border-white/8 bg-deep py-10 text-sm text-white/55">
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-5 md:flex-row md:items-start md:justify-between md:px-8">
+    <footer className="bg-deep py-12 text-sm text-white/55">
+      <div
+        className={cx(
+          WRAP,
+          "flex flex-col gap-8 md:flex-row md:items-start md:justify-between",
+        )}
+      >
         <div className="max-w-sm">
           <Logo dark />
           <p className="mt-3 text-xs leading-relaxed">
@@ -1559,6 +875,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link to="/app/driver" className="hover:text-white">
+                  Driver view
+                </Link>
+              </li>
+              <li>
                 <Link to="/app/scheduler" className="hover:text-white">
                   Scheduler
                 </Link>
@@ -1594,22 +915,35 @@ export function Footer() {
           </div>
         </nav>
       </div>
-      <p className="mx-auto mt-8 max-w-[1200px] px-5 text-xs text-white/35 md:px-8">
-        Photography via Unsplash.
+      <p className={cx(WRAP, "mt-10 text-xs leading-relaxed text-white/45")}>
+        Station registry:{" "}
+        <a
+          href="https://openchargemap.org"
+          className="underline hover:text-white"
+        >
+          Open Charge Map
+        </a>{" "}
+        and its data providers. Forecast research:{" "}
+        <a
+          href="https://doi.org/10.6084/m9.figshare.29882366"
+          className="underline hover:text-white"
+        >
+          MP-EVData
+        </a>
+        , CC BY 4.0.
       </p>
     </footer>
   )
 }
 
 export default function Site() {
-  useRevealAll()
   return (
     <div className="route-enter">
       <a
         href="#main"
         onClick={(e) => {
           e.preventDefault()
-          scrollToId("challenge")
+          scrollToId("how-it-works")
         }}
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2"
       >
@@ -1618,13 +952,11 @@ export default function Site() {
       <Header />
       <main>
         <Hero />
-        <Challenge />
-        <Approach />
-        <Capabilities />
         <HowItWorks />
+        <Capabilities />
+        <Research />
         <Sustainability />
         <Trust />
-        <Preview />
         <Closing />
       </main>
       <Footer />

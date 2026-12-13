@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url'
 import { defineConfig, type HtmlTagDescriptor, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -61,7 +62,7 @@ function evosBackendApi(): Plugin {
       let handler: Promise<(req: unknown, res: unknown) => Promise<void>> | null = null
       server.middlewares.use((req, res, next) => {
         if (!req.url?.startsWith('/api/')) return next()
-        handler ??= import(path.resolve(__dirname, 'backend/server.mjs')).then((m) => m.handleRequest)
+        handler ??= import(pathToFileURL(path.resolve(__dirname, 'backend/server.mjs')).href).then((m) => m.handleRequest)
         handler.then((handle) => handle(req, res)).catch(next)
       })
     },
