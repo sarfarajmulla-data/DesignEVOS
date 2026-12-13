@@ -11,11 +11,11 @@
   --color-ink: #111827;
   --color-muted: #526174;
   --color-cyan: #18b7c9;
-  --color-teal: #2d9d90;
+  --color-teal: #1f7a6d;
   --color-mint: #ddf5f1;
   --color-line: #dfe5ec;
   --color-warn: #c58b35;
-  --color-err: #b94a48;
+  --color-err: #a53b39;
   --color-ok: #2e7d62;
   /* Semantic surfaces and ink for tones (status badges, notices, callouts). */
   --color-ok-soft: #e3f2ec;
@@ -68,7 +68,7 @@ section[id] {
   scroll-margin-top: 72px;
 }
 :focus-visible {
-  outline: 2px solid var(--color-cyan);
+  outline: 2px solid #0e8797;
   outline-offset: 2px;
   border-radius: 6px;
 }

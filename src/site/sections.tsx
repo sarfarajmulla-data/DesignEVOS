@@ -89,7 +89,7 @@ export function Hero() {
               {open.slice(0, 3).map((a) => (
                 <li key={a.id} className="flex items-center gap-2 text-sm">
                   <Status s={a.severity} />
-                  <span className="truncate">
+                  <span className="min-w-0">
                     {a.asset} · {a.title}
                   </span>
                 </li>

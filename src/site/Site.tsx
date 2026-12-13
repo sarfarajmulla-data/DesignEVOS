@@ -478,7 +478,7 @@ function CapPreview({ i }: { i: number }) {
       <ul className="space-y-2.5">
         {sim.sessions.slice(0, 6).map((s) => (
           <li key={s.vehicleId} className="flex items-center gap-3 text-sm">
-            <span className="tnum w-6 text-white/40">#{s.rank}</span>
+            <span className="tnum w-6 text-white/60">#{s.rank}</span>
             <span className="w-16 font-medium">{s.vehicleId}</span>
             <div className="relative h-2 flex-1 rounded-full bg-white/8">
               <div
@@ -848,7 +848,7 @@ export function Footer() {
           className="grid grid-cols-2 gap-x-12 gap-y-6 sm:grid-cols-3"
         >
           <div>
-            <p className="mb-2 text-xs font-medium tracking-wider text-white/35 uppercase">
+            <p className="mb-2 text-xs font-medium tracking-wider text-white/60 uppercase">
               Explore
             </p>
             <ul className="space-y-1.5">
@@ -865,7 +865,7 @@ export function Footer() {
             </ul>
           </div>
           <div>
-            <p className="mb-2 text-xs font-medium tracking-wider text-white/35 uppercase">
+            <p className="mb-2 text-xs font-medium tracking-wider text-white/60 uppercase">
               Product demo
             </p>
             <ul className="space-y-1.5">
@@ -892,7 +892,7 @@ export function Footer() {
             </ul>
           </div>
           <div>
-            <p className="mb-2 text-xs font-medium tracking-wider text-white/35 uppercase">
+            <p className="mb-2 text-xs font-medium tracking-wider text-white/60 uppercase">
               Transparency
             </p>
             <ul className="space-y-1.5">
@@ -915,7 +915,7 @@ export function Footer() {
           </div>
         </nav>
       </div>
-      <p className={cx(WRAP, "mt-10 text-xs leading-relaxed text-white/45")}>
+      <p className={cx(WRAP, "mt-10 text-xs leading-relaxed text-white/60")}>
         Station registry:{" "}
         <a
           href="https://openchargemap.org"
@@ -938,7 +938,7 @@ export function Footer() {
 
 export default function Site() {
   return (
-    <div className="route-enter">
+    <div className="route-enter overflow-x-clip">
       <a
         href="#main"
         onClick={(e) => {
@@ -950,7 +950,7 @@ export default function Site() {
         Skip to content
       </a>
       <Header />
-      <main>
+      <main id="main" tabIndex={-1}>
         <Hero />
         <HowItWorks />
         <Capabilities />
