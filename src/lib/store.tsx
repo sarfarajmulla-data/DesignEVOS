@@ -23,6 +23,8 @@ import { fetchLiveParameters, type LiveParameters } from "../services"
 interface Store {
   a: Assumptions
   setA: (a: Assumptions) => void
+  /** `a` with usable live values applied; simulate from this, save from `a`. */
+  eff: Assumptions
   sim: SimResult
   live: LiveParameters | null
   liveError: string | null
@@ -74,22 +76,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const liveSolarMult = live?.parameters.solarMult
   const liveTariff = live?.parameters.tariffINR
   const liveCarbon = live?.parameters.carbonG
-  const sim = useMemo(
-    () =>
-      simulate({
-        ...a,
-        ...(liveSolarMult === null || liveSolarMult === undefined
-          ? {}
-          : { solarMult: liveSolarMult }),
-        ...(liveTariff === null || liveTariff === undefined
-          ? {}
-          : { tariffINR: liveTariff }),
-        ...(liveCarbon === null || liveCarbon === undefined
-          ? {}
-          : { carbonG: liveCarbon }),
-      }),
+  // `a` is what the operator saved; `eff` is what every view must simulate with.
+  const eff = useMemo<Assumptions>(
+    () => ({
+      ...a,
+      ...(liveSolarMult === null || liveSolarMult === undefined
+        ? {}
+        : { solarMult: liveSolarMult }),
+      ...(liveTariff === null || liveTariff === undefined
+        ? {}
+        : { tariffINR: liveTariff }),
+      ...(liveCarbon === null || liveCarbon === undefined
+        ? {}
+        : { carbonG: liveCarbon }),
+    }),
     [a, liveSolarMult, liveTariff, liveCarbon],
   )
+  const sim = useMemo(() => simulate(eff), [eff])
 
   useEffect(() => {
     let active = true
@@ -137,6 +140,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value: Store = {
     a,
     setA: setAState,
+    eff,
     sim,
     live,
     liveError,

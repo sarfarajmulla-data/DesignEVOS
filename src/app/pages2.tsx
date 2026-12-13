@@ -2,11 +2,11 @@ import { useState } from "react";
 import { PageHeader } from "./Shell";
 import { useStore } from "../lib/store";
 import { Link, navigate } from "../lib/router";
-import { Panel, Metric, Status, Badge, Segmented, Note, cx, Button, ButtonLink, Empty, Disclosure, InfoTip, ProvBadge, Tween } from "../components/ui";
-import { ALGORITHM_VERSION, FORECAST_MODEL_VERSION } from "../services";
+import { Panel, Metric, Status, Badge, Segmented, cx, Button, ButtonLink, Empty, Disclosure, InfoTip, ProvBadge, Tween } from "../components/ui";
+import { ALGORITHM_VERSION } from "../services";
 import { TimeChart, Donut, Legend, Bars, C } from "../components/charts";
 import { ScoreBars } from "./pages1";
-import { NOW, STEPS, fmtT, inr, sohTrend, forecastSeries, simulateWeek, DAY_NAMES, tariffAt, compareStrategies, STRATEGIES, CHARGE_EFF } from "../lib/sim";
+import { NOW, fmtT, inr, sohTrend, simulateWeek, DAY_NAMES, tariffAt, compareStrategies, STRATEGIES } from "../lib/sim";
 
 export function Battery() {
   const { sim } = useStore();
@@ -61,7 +61,7 @@ export function Battery() {
           </Panel>
           <div className="grid gap-5 sm:grid-cols-2">
             <Panel title="Fleet summary">
-              <div className="grid grid-cols-2 gap-5"><Metric label="Average est. SoH" value={`${avg.toFixed(1)}%`} /><Metric label="Flagged" value={flagged.length} hint="of 20 vehicles" tone={flagged.length ? "warn" : undefined} /></div>
+              <div className="grid grid-cols-2 gap-5"><Metric label="Average est. SoH" value={`${avg.toFixed(1)}%`} /><Metric label="Flagged" value={flagged.length} hint={`of ${sim.vehicles.length} vehicles`} tone={flagged.length ? "warn" : undefined} /></div>
             </Panel>
             <Panel title="Ageing indicators used" sub="4 inputs · expand for list" collapsible="bh-ind" defaultOpen={false}>
               <ul className="space-y-1.5 text-sm text-muted"><li>Equivalent full cycles</li><li>Calendar age</li><li>Share of DC fast charging</li><li>Data volume → uncertainty width</li></ul>
@@ -78,59 +78,8 @@ export function Battery() {
   );
 }
 
-export function Forecasts() {
-  const { sim } = useStore();
-  const [hz, setHz] = useState<number>(24);
-  const [kind, setKind] = useState<"demand" | "pv">("demand");
-  const pts = forecastSeries(sim, kind);
-  const from = Math.max(0, NOW - 16);
-  const to = Math.min(STEPS, NOW + hz);
-  const view = pts.slice(from, to);
-  const ahead = pts.slice(NOW, to);
-  const energy = ahead.reduce((a, p) => a + (p.forecast ?? 0) * 0.25, 0);
-  const peak = ahead.reduce((m, p) => ((p.forecast ?? 0) > m.v ? { v: p.forecast ?? 0, t: p.t } : m), { v: 0, t: NOW });
-  const label = kind === "demand" ? "Site demand" : "PV output";
-  return (
-    <>
-      <PageHeader title="Forecasting" sub="History and forecast for the selected period. This is a demo preview from a profile baseline, not a trained model." right={<div className="flex gap-2"><ProvBadge p="demo" /><ProvBadge p="forecast" /></div>} />
-      <Panel title={`${label} · forecast for selected period`} sub="Source: EVOS demo forecaster (daily profile + scheduled sessions + weather factor)" right={
-        <div className="flex flex-wrap gap-2">
-          <Segmented label="Series" value={kind} onChange={setKind} options={[{ v: "demand", label: "Demand" }, { v: "pv", label: "Solar" }]} />
-          <Segmented label="Horizon" value={hz} onChange={setHz} options={[{ v: 24, label: "6 h" }, { v: 48, label: "12 h" }, { v: STEPS - NOW, label: "Rest of day" }]} />
-        </div>}>
-        <TimeChart title={`${label} forecast`} summary={`Expect about ${energy.toFixed(0)} kWh over the next ${(to - NOW) / 4} hours, busiest at ${fmtT(peak.t)} (${peak.v.toFixed(0)} kW).`}
-          unit="kW" height={300} xLabels={view.map((p) => fmtT(p.t))} marker={{ x: NOW - from, label: "Now" }}
-          band={{ lo: view.map((p) => p.lo), hi: view.map((p) => p.hi), color: C.cyan, label: "Forecast bounds (≈80%)" }}
-          series={[
-            { key: "o", label: "Observed (simulated history)", color: C.ink, kind: "line", values: view.map((p) => p.observed) },
-            { key: "f", label: "Forecast", color: C.cyan, kind: "dashed", values: view.map((p) => p.forecast) },
-          ]} />
-        <div className="mt-5 grid grid-cols-2 gap-6 border-t border-line pt-5 sm:grid-cols-4">
-          <Metric label="Forecast energy" value={energy.toFixed(0)} unit="kWh" hint={`${fmtT(NOW)}–${fmtT(to)}`} />
-          <Metric label="Forecast peak" value={peak.v.toFixed(0)} unit="kW" hint={`at ${fmtT(peak.t)}`} />
-          <Metric label="Bound width at horizon" value={`± ${(((ahead.at(-1)?.hi ?? 0) - (ahead.at(-1)?.lo ?? 0)) / 2).toFixed(1)}`} unit="kW" hint="widens with lead time" />
-          <Metric label="Units" value="kW" hint="power, 15-min average" />
-        </div>
-      </Panel>
-      <div className="mt-5 grid gap-3 md:grid-cols-2">
-        <Disclosure id="fc-model" label="Understand this prediction">
-          <dl className="space-y-1.5">
-            <div className="flex justify-between gap-4"><dt>Model / version</dt><dd className="text-ink">{FORECAST_MODEL_VERSION}</dd></div>
-            <div className="flex justify-between gap-4"><dt>Prediction issued</dt><dd className="tnum text-ink">Demo day {fmtT(NOW)}</dd></div>
-            <div className="flex justify-between gap-4"><dt>Inputs</dt><dd className="text-right text-ink">Scheduled sessions, base-load profile, PV curve × weather factor</dd></div>
-            <div className="flex justify-between gap-4"><dt>Bounds</dt><dd className="text-right text-ink">Heuristic: ±(5% + 1.8%/h lead time); not a statistical interval</dd></div>
-          </dl>
-        </Disclosure>
-        <Disclosure id="fc-err" label="Forecast error metrics">
-          <p><b className="text-ink">Awaiting validation.</b> MAE / RMSE / interval coverage will be shown once forecasts are compared against held-out observed data (e.g. ACN-Data sessions, NASA POWER irradiance). The “observed” history here is itself simulated, so computing error against it would be meaningless.</p>
-        </Disclosure>
-      </div>
-    </>
-  );
-}
-
 export function Sustainability() {
-  const { sim, a } = useStore();
+  const { sim, eff: a } = useStore();
   const [period, setPeriod] = useState<"day" | "week">("day");
   const week = simulateWeek(a);
   const t = period === "day" ? sim.totals : week.reduce((acc, d) => ({

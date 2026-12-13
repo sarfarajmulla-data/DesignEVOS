@@ -217,18 +217,6 @@ function Sources({ onImport }: { onImport: (cat: string) => void }) {
                   Source not yet selected
                 </span>
               )}
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={!live}
-                title={
-                  live
-                    ? "Source connection is managed by the configured backend"
-                    : "Configure the backend to connect this source"
-                }
-              >
-                API status
-              </Button>
             </div>
           </li>
         ))}
@@ -1133,8 +1121,7 @@ function Importer({ presetCat }: { presetCat?: string }) {
                   </p>
                   <p className="mt-1 text-muted">
                     {val?.validRows} of {val?.totalRows} rows passed. No data
-                    was uploaded or stored; connect a backend to persist
-                    imports. Values from this file would be labelled{" "}
+                    was uploaded or stored. Values from this file would be labelled{" "}
                     <b>Imported data</b>
                     {isSample &&
                       " — but this was a synthetic sample, so it is labelled Demo preview"}
@@ -1151,13 +1138,6 @@ function Importer({ presetCat }: { presetCat?: string }) {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button onClick={reset}>Import another file</Button>
-                  <Button
-                    variant="secondary"
-                    disabled
-                    title="Requires a configured backend"
-                  >
-                    Save to backend
-                  </Button>
                 </div>
               </>
             )}

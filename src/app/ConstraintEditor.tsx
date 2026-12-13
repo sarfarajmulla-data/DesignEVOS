@@ -6,7 +6,7 @@ import { VEHICLES, NOW, STEPS, fmtT, type Priority } from "../lib/sim";
 /** Edits one vehicle's operator constraints. Changes go to shared state, so every view recalculates. */
 export default function ConstraintEditor({ vehicleId, onDone }: { vehicleId: string; onDone?: () => void }) {
   const { sim, a, setOverride } = useStore();
-  const base = VEHICLES.find((v) => v.id === vehicleId)!;
+  const base = [...VEHICLES, ...(a.customVehicles ?? [])].find((v) => v.id === vehicleId)!;
   const v = sim.vehicles.find((x) => x.id === vehicleId)!;
   const o = a.overrides[vehicleId] ?? {};
   const [priority, setPriority] = useState<Priority>(o.priority ?? "Normal");

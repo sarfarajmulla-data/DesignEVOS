@@ -17,6 +17,7 @@ import {
   fetchNasaPowerPoint,
   fetchPvgisSeries,
 } from "./connectors/sources.mjs"
+import { fetchMl } from "./connectors/ml.mjs"
 
 function realtimeSnapshot() {
   const now = new Date()
@@ -340,6 +341,15 @@ export async function handleRequest(req, res) {
           },
           origin,
         )
+
+        return
+      }
+
+      if (req.method === "GET" && url.pathname.startsWith("/api/v1/ml/")) {
+        const path = decodeURIComponent(url.pathname.slice("/api/v1/ml/".length))
+        const result = await fetchMl(path, url.search)
+
+        sendJson(res, result.status, result.body, origin)
 
         return
       }

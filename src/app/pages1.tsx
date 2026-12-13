@@ -3,8 +3,9 @@ import { Search, ArrowRight, ArrowUpDown, ChevronLeft, Plus, Trash2, AlertTriang
 import { PageHeader } from "./Shell";
 import { useStore } from "../lib/store";
 import { Link, navigate } from "../lib/router";
-import { Panel, Metric, Status, Badge, Segmented, Empty, Note, inputCls, cx, ButtonLink, Button, Disclosure, InfoTip, Drawer, DataState, useLoad, ProvBadge, Tween, TextLink } from "../components/ui";
+import { Panel, Metric, Status, Badge, Segmented, Tabs, Empty, Note, inputCls, cx, ButtonLink, Button, Disclosure, Drawer, DataState, useLoad, ProvBadge, Tween, TextLink } from "../components/ui";
 import ConstraintEditor from "./ConstraintEditor";
+import { SystemView } from "./pages3";
 import { getBackend } from "../services";
 import { TimeChart, Donut, Legend, C } from "../components/charts";
 import EnergySchematic from "../components/EnergySchematic";
@@ -28,8 +29,6 @@ export function Overview() {
   const events = [
     ...sim.sessions.filter((s) => s.start <= NOW).map((s) => ({ t: s.start, text: `${s.vehicleId} started charging on ${s.chargerId} at ${s.powerKW} kW` })),
     ...alerts.filter((a) => a.time <= NOW).map((a) => ({ t: a.time, text: `${a.asset}: ${a.title}` })),
-    { t: 24, text: "Off-peak tariff window ended" },
-    { t: 26, text: "PV generation started" },
   ].sort((a, b) => b.t - a.t).slice(0, 6);
 
   return (
@@ -142,7 +141,7 @@ function AcnBaselineStrip({
         <PlugZap size={16} className="shrink-0 text-muted" aria-hidden />
         <span className="font-medium text-ink">ACN historical benchmark</span>
         <ProvBadge p="not-connected" />
-        <span className="min-w-0 flex-1 text-xs text-muted">No usable ACN-Data response. Fleet readiness, SoC, charger state and schedules on this page are modelled.</span>
+        <span className="min-w-48 flex-1 text-xs text-muted">No usable ACN-Data response. Fleet readiness, SoC, charger state and schedules on this page are modelled.</span>
         <TextLink to="/app/datasets" className="text-xs">Source status</TextLink>
       </div>
     )
@@ -364,10 +363,10 @@ export function VehicleDetail({ id }: { id: string }) {
 }
 
 export function Scheduler() {
-  const { sim, a, change, setA, toast, live } = useStore();
+  const { sim, a, eff, change, setA, toast, live } = useStore();
   const [sel, setSel] = useState<string | null>(sim.sessions[0]?.vehicleId ?? null);
   const [edit, setEdit] = useState<string | null>(null);
-  const cmp = useMemo(() => compareStrategies(a), [a]);
+  const cmp = useMemo(() => compareStrategies(eff), [eff]);
   const strat = STRATEGIES.find((x) => x.id === a.strategy)!;
   const nOv = Object.keys(a.overrides).length;
   const span = STEPS - NOW;
@@ -381,7 +380,7 @@ export function Scheduler() {
       <PageHeader title="Charging scheduler" sub="Assign requested vehicles to chargers. Choose a strategy, adjust vehicle constraints and see how the schedule, energy and cost respond." right={
         <div className="flex flex-wrap items-center gap-2">
           <Segmented label="Scheduling strategy" value={a.strategy} onChange={(v: Strategy) => change({ ...a, strategy: v }, `Strategy set to ${STRATEGIES.find((x) => x.id === v)!.short} — all views updated`)} options={STRATEGIES.map((x) => ({ v: x.id, label: x.short }))} />
-          <Button size="sm" variant="secondary" onClick={() => setEdit(sel ?? sim.sessions[0]?.vehicleId ?? "BUS-01")}>Edit vehicle constraints</Button>
+          <Button size="sm" variant="secondary" onClick={() => setEdit(sel ?? sim.sessions[0]?.vehicleId ?? sim.vehicles[0]?.id ?? null)}>Edit vehicle constraints</Button>
         </div>} />
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-line bg-white px-5 py-3.5 text-sm">
         <p className="max-w-3xl text-muted"><b className="font-semibold text-ink">{strat.label}.</b> {strat.desc}</p>
@@ -538,6 +537,17 @@ export function ScoreBars({ s }: { s: { urgency: number; deficit: number; slack:
 
 const RANGES = { day: [0, STEPS], am: [24, 52], pm: [48, 72], eve: [68, STEPS] } as const;
 export function Energy() {
+  const [tab, setTab] = useState<"dispatch" | "system">(() => location.hash.includes("/system") ? "system" : "dispatch");
+  return (
+    <>
+      <PageHeader title="Energy manager" sub="Dispatch rule: PV serves demand first, surplus charges storage; storage discharges during peak tariff or to keep grid import under the limit, never below reserve." />
+      <Tabs value={tab} onChange={setTab} tabs={[{ v: "dispatch", label: "Dispatch" }, { v: "system", label: "System view" }]} />
+      <div key={tab} className="swap mt-5">{tab === "dispatch" ? <Dispatch /> : <SystemView />}</div>
+    </>
+  );
+}
+
+function Dispatch() {
   const { sim } = useStore();
   const [t, setT] = useState(52);
   const [range, setRange] = useState<keyof typeof RANGES>("day");
@@ -547,9 +557,16 @@ export function Energy() {
   const rangeCost = fl.reduce((m, x) => m + x.grid * 0.25 * sim.a.tariffINR * (x.t >= 68 && x.t < 88 ? sim.a.peakMult : x.t < 24 ? 0.75 : 1), 0);
   const f = sim.flows[t];
   const tot = sim.totals;
+  const pvPeak = Math.max(...sim.flows.map((x) => x.pv));
+  const unbalanced = sim.flows.filter((x) => Math.abs(x.pvToLoad + x.storageToLoad + x.grid - x.load) > 0.01).length;
+  const checks: [boolean, string, string][] = [
+    [tot.exceedSteps === 0, "Grid import within limit", tot.exceedSteps === 0 ? `Peak ${tot.peakGrid.toFixed(1)} kW ≤ ${sim.a.gridLimitKW} kW` : `▲ Exceeded for ${tot.exceedSteps * 15} min (peak ${tot.peakGrid.toFixed(1)} kW) — flagged`],
+    [tot.minStorage >= sim.a.reservePct - 0.01, "Storage respects reserve", `Minimum ${tot.minStorage.toFixed(0)}% vs ${sim.a.reservePct}% reserve`],
+    [pvPeak <= sim.a.pvKWp + 0.01, "PV ≤ installed capacity", `Peak ${pvPeak.toFixed(1)} kW of ${sim.a.pvKWp} kWp`],
+    [unbalanced === 0, "Energy balance", unbalanced === 0 ? "PV + storage + grid = demand at every step" : `▲ ${unbalanced} steps do not balance`],
+  ];
   return (
     <>
-      <PageHeader title="Energy manager" sub="Dispatch rule: PV serves demand first, surplus charges storage; storage discharges during peak tariff or to keep grid import under the limit, never below reserve." />
       <Panel title="Source flows at selected time" sub="Diagram and metrics are read from the same 15-minute dispatch step." right={
         <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
           <label htmlFor="en-t" className="text-xs text-muted">Time</label>
@@ -602,14 +619,9 @@ export function Energy() {
         </Panel>
       </div>
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <Panel title="Constraint checks" sub={tot.exceedSteps === 0 && tot.minStorage >= sim.a.reservePct - 0.01 ? "✓ All 4 checks passed for the demo day" : "▲ A constraint was exceeded — expand for detail"} collapsible="en-cons" defaultOpen={false}>
+        <Panel title="Constraint checks" sub={checks.every(([ok]) => ok) ? `✓ All ${checks.length} checks passed for the demo day` : "▲ A constraint was exceeded — expand for detail"} collapsible="en-cons" defaultOpen={false}>
           <ul className="space-y-2.5 text-sm">
-            {[
-              [tot.exceedSteps === 0, "Grid import within limit", tot.exceedSteps === 0 ? `Peak ${tot.peakGrid.toFixed(1)} kW ≤ ${sim.a.gridLimitKW} kW` : `▲ Exceeded for ${tot.exceedSteps * 15} min (peak ${tot.peakGrid.toFixed(1)} kW) — flagged`],
-              [tot.minStorage >= sim.a.reservePct - 0.01, "Storage respects reserve", `Minimum ${tot.minStorage.toFixed(0)}% vs ${sim.a.reservePct}% reserve`],
-              [true, "PV ≤ installed capacity", `Peak ${Math.max(...sim.flows.map((x) => x.pv)).toFixed(1)} kW of ${sim.a.pvKWp} kWp`],
-              [true, "Energy balance", "PV + storage + grid = demand at every step"],
-            ].map(([ok, l, d]) => (
+            {checks.map(([ok, l, d]) => (
               <li key={String(l)} className="flex items-start gap-3"><span aria-hidden className={ok ? "text-ok" : "text-err"}>{ok ? "✓" : "▲"}</span><span><b className="font-medium">{l}</b> <span className="sr-only">{ok ? "passed" : "failed"}</span><span className="block text-xs text-muted">{d}</span></span></li>
             ))}
           </ul>

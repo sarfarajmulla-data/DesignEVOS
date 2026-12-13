@@ -3,8 +3,8 @@ import { ArrowLeft, Bell, Check, ChevronRight, Menu, Search, X } from "lucide-re
 import { backendStatus } from "../services"
 import { Link } from "../lib/router"
 import { useStore } from "../lib/store"
-import { Logo } from "../site/Site"
-import { Kbd, SimBadge, cx } from "../components/ui"
+import Logo from "../components/Logo"
+import { Badge, Kbd, SimBadge, cx } from "../components/ui"
 import { DAY_NAMES, fmtT, NOW } from "../lib/sim"
 import { GROUPS, LOWER, navContext, type NavItem } from "./nav"
 import CommandPalette from "./CommandPalette"
@@ -312,20 +312,29 @@ export function PageHeader({
   title,
   sub,
   right,
+  source,
 }: {
   title: string
   sub: string
   right?: ReactNode
+  /** Where the page's data comes from, when it is not the depot simulation. */
+  source?: string
 }) {
   const { a } = useStore()
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
         <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted">
-          <SimBadge />
-          <span>
-            Prototype workspace · {DAY_NAMES[a.day]} · now {fmtT(NOW)}
-          </span>
+          {source ? (
+            <Badge tone="neutral">{source}</Badge>
+          ) : (
+            <>
+              <SimBadge />
+              <span>
+                Prototype workspace · {DAY_NAMES[a.day]} · now {fmtT(NOW)}
+              </span>
+            </>
+          )}
         </div>
         <h1 className="text-2xl font-semibold tracking-tight text-ink md:text-[28px]">
           {title}
