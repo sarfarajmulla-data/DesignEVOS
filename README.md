@@ -1,4 +1,4 @@
-# EVOS — Electric Vehicles Operations & Sustainability
+# EVOS — Electric Vehicles Operations & Sustainability 
 
 > **Make every charging decision explainable before the fleet leaves.**
 
